@@ -63,12 +63,14 @@ enum custom_keycodes {
 // └───────────────────────────────────────────────────────────┘
 
 // LEFT HOME ROW MODS ├────────────────────────────────┐
+#define ALT_S MT(MOD_LALT, KC_S)
 #define SHT_D MT(MOD_LSFT, KC_D)
 #define CTL_F MT(MOD_LCTL, KC_F)
 
 // RIGHT HOME ROW MODS ├───────────────────────────────┐
 #define CTL_J MT(MOD_LCTL, KC_J)
 #define SHT_K MT(MOD_RSFT, KC_K)
+#define ALT_L MT(MOD_LALT, KC_L) // LALT: RALT is AltGr on some Windows layouts
 
 // LEFT THUMB MODS ├───────────────────────────────────┐
 #define OFF_SPC LT(_OFFH, KC_SPC)
@@ -105,7 +107,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                  └─────────┴─────────┴─────────┘                    └─────────┴─────────┴─────────┘ */
    [_BASE] = LAYOUT_konrad(
               KC_Q,     KC_W,     KC_E,     KC_R,     KC_T,                          KC_Y,     KC_U,     KC_I,     KC_O,     KC_P,
-    KC_GRV,   KC_A,     KC_S,     SHT_D,    CTL_F,    KC_G,                          KC_H,     CTL_J,    SHT_K,    KC_L,     KC_SCLN,  KC_QUOT,
+    KC_GRV,   KC_A,     ALT_S,    SHT_D,    CTL_F,    KC_G,                          KC_H,     CTL_J,    SHT_K,    ALT_L,    KC_SCLN,  KC_QUOT,
     KC_LALT,  KC_Z,     KC_X,     KC_C,     KC_V,     KC_B,   KC_MUTE, LGUI(KC_ESC), KC_N,     KC_M,     KC_COMM,  KC_DOT,   KC_SLSH,  XXXXXXX,
                                   ESC_GUI,  OFF_SPC,  NUM_TAB,                       SYM_ENT,  NAVR_SPC, BSPC_ALT
  ),
@@ -118,7 +120,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
    */
    [_BASE2] = LAYOUT_konrad(
               KC_Q,     KC_W,     KC_E,     KC_R,     KC_T,                          KC_Y,     KC_U,     KC_I,     KC_O,     KC_P,
-    KC_GRV,   KC_A,     KC_S,     SHT_D,    CTL_F,    KC_G,                          KC_H,     CTL_J,    SHT_K,    KC_L,     KC_SCLN,  KC_QUOT,
+    KC_GRV,   KC_A,     ALT_S,    SHT_D,    CTL_F,    KC_G,                          KC_H,     CTL_J,    SHT_K,    ALT_L,    KC_SCLN,  KC_QUOT,
     KC_LALT,  KC_Z,     KC_X,     KC_C,     KC_V,     KC_B,   KC_MUTE, LGUI(KC_ESC), KC_N,     KC_M,     KC_COMM,  KC_DOT,   KC_SLSH,  XXXXXXX,
                                   ESC_GUI,  OFF_SPC, NUM_TAB,                        SYM_ENT,  NAVR_SPC, BSPC_ALT
  ),
@@ -489,19 +491,50 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 extern uint8_t split_haptic_play; // QMK internal, makes the other half play the same effect
 #  endif
 
+static void play_on_both_halves(uint8_t effect) {
+  drv2605l_pulse(effect);
+#  if defined(SPLIT_KEYBOARD) && defined(SPLIT_HAPTIC_ENABLE)
+  split_haptic_play = effect;
+#  endif
+}
+
+static uint32_t last_buzz;
+
 // QMK plays haptics before process_record_user, so this is the only hook that can swap
 // the effect: home row mods resolving to hold play HAPTIC_HOLD_EFFECT instead of the default.
+// Each new pulse cancels the running one, brake included, so fast typing hums. Taps within
+// HAPTIC_MIN_GAP of the last buzz are skipped to let it finish.
 bool get_haptic_enabled_key(uint16_t keycode, keyrecord_t *record) {
+  if (IS_ENCODEREVENT(record->event)) {
+    // preview only, when cycling the haptic effect
+    return keycode == QK_HAPTIC_MODE_NEXT || keycode == QK_HAPTIC_MODE_PREVIOUS;
+  }
   if (IS_QK_MOD_TAP(keycode) && record->tap.count == 0) {
     if (record->event.pressed) {
-      drv2605l_pulse(HAPTIC_HOLD_EFFECT);
-#  if defined(SPLIT_KEYBOARD) && defined(SPLIT_HAPTIC_ENABLE)
-      split_haptic_play = HAPTIC_HOLD_EFFECT;
-#  endif
+      play_on_both_halves(HAPTIC_HOLD_EFFECT);
+      last_buzz = timer_read32();
     }
     return false;
   }
+  if (timer_elapsed32(last_buzz) < HAPTIC_MIN_GAP) {
+    return false;
+  }
+  last_buzz = timer_read32();
   return true;
+}
+
+// Driven from the main half: a greeting played locally on the other half at boot stays silent,
+// while effects sent through the split sync (as keypresses are) do play there.
+void housekeeping_task_user(void) {
+  static bool greeted = false;
+  if (greeted || !is_keyboard_master() || timer_read32() < 1000) {
+    return;
+  }
+  if (drv2605l_read(DRV2605L_REG_GO) & 0x01) {
+    return; // chip still busy, e.g. calibrating
+  }
+  play_on_both_halves(HAPTIC_GREETING);
+  greeted = true;
 }
 #endif // HAPTIC_ENABLE
 
