@@ -6,6 +6,7 @@
         "voices": true
     },
     "bootloader": "atmel-dfu",
+    "pin_compatible": "promicro",
     "build": {
         "lto": false
     },

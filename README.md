@@ -36,7 +36,7 @@ Place in the keyboards folder of your qmk installation.
 
 and run
 
-`qmk compile -kb klorista -km optimal`
+`qmk compile -kb klorista -km default`
 
 ![Layer-0](/docs/images/case_back.jpg)
 

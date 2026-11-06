@@ -3,6 +3,6 @@
 ![](/docs/images/mockup.jpg)
 
 You can use this command to compile the firmware
-`qmk compile -kb klor -km default`
+`qmk compile -kb klorista -km default`
 
-Set `CONVERT_TO=promicro_rp2040` in `default/rules.mk` accordingly.
+Set `CONVERT_TO` in `keymaps/default/rules.mk` to match your controller (`sparkfun_pm2040` for the Sea-Picro).
