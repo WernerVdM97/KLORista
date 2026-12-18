@@ -14,11 +14,11 @@ for more options.
 
 // Haptics
 #define DRV2605L_FB_ERM_LRA 0
-#define DRV2605L_V_PEAK 3.3
+#define DRV2605L_V_PEAK 3.5
 #define DRV2605L_LIBRARY 2 /* ERM open-loop: A:1 (1.3V motors), B-E:2-5 (3V, B fastest brake) */
 #define DRV2605L_DEFAULT_MODE DRV2605L_EFFECT_SOFT_FUZZ_60 /* 13, tap */
 #define HAPTIC_HOLD_EFFECT DRV2605L_EFFECT_SHORT_DOUBLE_CLICK_STRONG_1_100 /* 27, home row mod resolved to hold */
-#define HAPTIC_MIN_GAP 140 /* ms, taps sooner than this after the last buzz are skipped */
+#define HAPTIC_MIN_GAP 50 /* ms, taps sooner than this after the last buzz are skipped */
 #define DRV2605L_GREETING DRV2605L_EFFECT_CLEAR_SEQUENCE /* QMK's boot greeting gets cut short, keymap plays HAPTIC_GREETING instead */
 #define HAPTIC_GREETING DRV2605L_EFFECT_PULSING_STRONG_1_100 /* 52 */
 // deprecated haptic settings
